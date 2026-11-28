@@ -8,7 +8,8 @@ $old='DataPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data");'
 $new='DataPath = OperatingSystem.IsAndroid() ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KabraData") : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data");'
 if (!$c.Contains($old)) { throw 'No se encontro el directorio de datos original' }
 $c=$c.Replace($old,$new)
-$old='public static string DataPathUrl = "http://192.168.55.220/Data.zip";'
+$old=[regex]::Match($c,'public static string DataPathUrl = "https?://[^"]+/Data\.zip";').Value
+if ([string]::IsNullOrWhiteSpace($old)) { throw 'No se encontro la URL local del motor' }
 if (!$c.Contains($old)) { throw 'No se encontro la URL local del motor' }
 $url=[string]$env:KABRA_ASSETS_ZIP_URL
 if (![string]::IsNullOrWhiteSpace($url)) {
