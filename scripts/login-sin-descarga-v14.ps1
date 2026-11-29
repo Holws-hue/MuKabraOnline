@@ -48,10 +48,10 @@ $p2=if($p1 -ge 0){$login.IndexOf($worldEnd,$p1,[StringComparison]::Ordinal)}else
 if($p1 -lt 0 -or $p2 -le $p1){throw 'No se encontro inicializacion del mundo LoginScene'}
 $worldBlock=$login.Substring($p1,($p2+$worldEnd.Length)-$p1)
 $wrapper=@'
-            bool kabraLiteLogin = OperatingSystem.IsAndroid() && !LoadScene.HasCompleteKabraAssets();
+            bool kabraLiteLogin = OperatingSystem.IsAndroid();
             if (kabraLiteLogin)
             {
-                progressCallback?.Invoke("Login KABRA listo (sin descarga de archivos).", 0.70f);
+                progressCallback?.Invoke("Login KABRA listo.", 0.70f);
             }
             else
             {

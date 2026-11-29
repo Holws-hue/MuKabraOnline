@@ -82,6 +82,12 @@ function Make-Splash([string]$path) {
         Draw-CenteredText $g 'ONLINE' 369 56 $w
         Draw-CenteredText $g 'SEASON 6  •  EPISODE 3' 471 23 $w $false
         Draw-CenteredText $g 'UN MUNDO, UNA LEYENDA' 592 19 $w $false
+        $emblemPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'branding/logo_kabra_64.png.base64'
+        $bytes = [Convert]::FromBase64String((Get-Content $emblemPath -Raw).Trim())
+        $emblemStream = [System.IO.MemoryStream]::new($bytes)
+        $emblem = [System.Drawing.Image]::FromStream($emblemStream)
+        try { $g.DrawImage($emblem,588,22,104,104) }
+        finally { $emblem.Dispose(); $emblemStream.Dispose() }
         $bmp.Save($path,[System.Drawing.Imaging.ImageFormat]::Jpeg)
     } finally {$g.Dispose(); $bmp.Dispose()}
 }
@@ -157,3 +163,9 @@ try {
 Write-Host 'MU KABRA v08: cabra original en iconos launcher y adaptive; hash verificado.'
 
 Write-Host "MU KABRA: imagen de inicio y recursos de icono Android generados."
+# Usar el fondo KABRA durante la instalación aunque haya arte genérico precargado.
+$viewPath=Join-Path $ClientDirectory 'Client.Main/Controls/UI/Loading/LoadingScreenView.cs'
+$view=Get-Content $viewPath -Raw
+$original='art ?? (FallbackTexture is { IsDisposed: false } fallback ? fallback : null)'
+if (!$view.Contains($original)) { throw 'No se encontró el selector de fondo' }
+Set-Content $viewPath ($view.Replace($original,'FallbackTexture is { IsDisposed: false } fallback ? fallback : art')) -Encoding utf8

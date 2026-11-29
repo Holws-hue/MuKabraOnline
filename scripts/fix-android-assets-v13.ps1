@@ -61,7 +61,19 @@ $retries=@'
                     {
                         try
                         {
-                            await DownloadFileAsync(url, localZip, ct);
+                            // El ZIP oficial terminado se puede instalar incluso sin conexión.
+                            bool ready = false;
+                            if (File.Exists(localZip) && new FileInfo(localZip).Length == 754017830L)
+                            {
+                                using var cached = File.OpenRead(localZip);
+                                var digest = await System.Security.Cryptography.SHA256.HashDataAsync(cached, ct);
+                                ready = Convert.ToHexString(digest).Equals(
+                                    "b1f26547c0d5474348130e350b8a45c9b7c854b7f20c6b22875cf487763525a6",
+                                    StringComparison.OrdinalIgnoreCase);
+                                cached.Close();
+                                if (!ready) SafeDeleteFile(localZip);
+                            }
+                            if (!ready) await DownloadFileAsync(url, localZip, ct);
                             break;
                         }
                         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
@@ -144,7 +156,7 @@ $newExtraction=@'
                     string dir = Path.GetDirectoryName(file);
                     if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                     try { entry.ExtractToFile(file, overwrite: true); }
-                    catch (Exception ex) { throw new InvalidDataException($"Error al extraer {entry.Name}: {ex.Message}", ex); }
+                    catch (IOException ex) { throw new IOException($"No se pudo escribir {entry.Name}: {ex.Message}. El ZIP se conserva.", ex); }
                     processed++;
                     if (processed % 8 == 0 || processed == entries.Length)
                     {

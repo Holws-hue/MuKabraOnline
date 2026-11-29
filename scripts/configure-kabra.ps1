@@ -25,8 +25,8 @@ $cfg | ConvertTo-Json -Depth 100 | Set-Content -Path $settingsPath -Encoding utf
 
 $project = Get-Content $projectPath -Raw
 $project = $project.Replace('<ApplicationId>MuMono.MuMono</ApplicationId>', '<ApplicationId>com.kabraonline.inicio13</ApplicationId>')
-$project = $project.Replace('<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>', '<ApplicationDisplayVersion>1.9-descarga</ApplicationDisplayVersion>')
-$project = $project.Replace('<ApplicationVersion>1</ApplicationVersion>', '<ApplicationVersion>19</ApplicationVersion>')
+$project = $project.Replace('<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>', '<ApplicationDisplayVersion>2.0-actualizacion</ApplicationDisplayVersion>')
+$project = $project.Replace('<ApplicationVersion>1</ApplicationVersion>', '<ApplicationVersion>20</ApplicationVersion>')
 Set-Content $projectPath -Value $project -Encoding utf8
 $manifest = Get-Content $manifestPath -Raw
 $manifest = $manifest.Replace('package="MuMono.MuMono"', 'package="com.kabraonline.inicio13"')
@@ -196,3 +196,29 @@ string channelName = server.ServerId switch
 $serversUi = $serversUi.Replace('const string title = "SELECT SERVER";', 'const string title = "SERVIDORES KABRA";')
 Set-Content -Path $serverListPath -Value $serversUi -Encoding utf8
 Write-Host 'Menu: canales KABRA PVP / KABRA CASTLE, sin direcciones visibles.'
+# Aplicar los parámetros de red del APK incluso cuando se actualiza sobre v19.
+$activityFile = Join-Path $ClientDirectory 'MuAndroid/MainActivity.cs'
+$activity = Get-Content $activityFile -Raw
+$anchor = '            return dst;'
+if (!$activity.Contains($anchor)) { throw 'No se encontró EnsureAndroidConfig' }
+$refresh = @'
+            using (var bundledStream = ctx.Assets!.Open("appsettings.json"))
+            {
+                var bundled = System.Text.Json.Nodes.JsonNode.Parse(bundledStream)!["MuOnlineSettings"]!;
+                var config = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(dst))!;
+                var settings = config["MuOnlineSettings"]!;
+                bool changed = false;
+                foreach (var key in new[] { "ConnectServerHost", "ConnectServerPort", "ClientVersion", "ClientSerial" })
+                {
+                    if (System.Text.Json.Nodes.JsonNode.DeepEquals(settings[key], bundled[key])) continue;
+                    settings[key] = bundled[key]!.DeepClone();
+                    changed = true;
+                }
+                if (changed)
+                {
+                    File.WriteAllText(dst + ".tmp", config.ToJsonString());
+                    File.Move(dst + ".tmp", dst, overwrite: true);
+                }
+            }
+'@
+Set-Content $activityFile ($activity.Replace($anchor, $refresh + [Environment]::NewLine + $anchor)) -Encoding utf8
