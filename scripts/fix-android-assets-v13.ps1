@@ -56,7 +56,8 @@ $s=$s.Replace($anchor,$verify+$anchor)
 $anchor='                    await DownloadFileAsync(url, localZip, ct);'
 if(!$s.Contains($anchor)){throw 'No se encontro la llamada de descarga'}
 $retries=@'
-                    for (int attempt = 1; attempt <= 3; attempt++)
+                    int retryDelaySeconds = 2;
+                    while (true)
                     {
                         try
                         {
@@ -67,9 +68,10 @@ $retries=@'
                         catch (Exception ex)
                         {
                             SafeDeleteFile(localZip);
-                            if (attempt == 3) throw new IOException($"Descarga fallida tras 3 intentos: {ex.Message}", ex);
-                            UpdateProgress(p => p.StatusText = $"Reintentando descarga ({attempt + 1}/3)...");
-                            await Task.Delay(1500 * attempt, ct);
+                            ct.ThrowIfCancellationRequested();
+                            UpdateProgress(p => p.StatusText = $"Descarga en pausa. Reintento en {retryDelaySeconds} s: {ex.Message}");
+                            await Task.Delay(TimeSpan.FromSeconds(retryDelaySeconds), ct);
+                            retryDelaySeconds = Math.Min(60, retryDelaySeconds * 2);
                         }
                     }
 '@

@@ -122,7 +122,7 @@ jobs:
           if (!$scenes.Contains('if (DeferInterface) _interfacePending = true;')) { throw 'Pantalla login 2D no es visible' }
           $cfg = Get-Content upstream/MuAndroid/MuAndroid.csproj -Raw
           if (!$cfg.Contains('<ApplicationId>com.kabraonline.inicio13</ApplicationId>')) { throw 'No se conserva paquete Android v13' }
-          if (!$cfg.Contains('<ApplicationVersion>18</ApplicationVersion>')) { throw 'La version debe ser 18 sin cambiar package id' }
+          if (!$cfg.Contains('<ApplicationVersion>19</ApplicationVersion>')) { throw 'La version debe ser 19 sin cambiar package id' }
           if (!$assetLoad.Contains('DownloadAfterLogin { get; set; } = OperatingSystem.IsAndroid();')) { throw 'No inicia descarga al abrir Android' }
           if (!$assetLoad.Contains('ENTRAR SIN DESCARGAR') -or !$assetLoad.Contains('REINTENTAR DESCARGA')) { throw 'Faltan controles para login y reintentos' }
           if (!$login.Contains('Text = "DESCARGAR ARCHIVOS"')) { throw 'Falta boton de descarga' }
@@ -186,11 +186,11 @@ jobs:
           $apk = Get-ChildItem upstream/MuAndroid/bin/Debug -Recurse -Filter *.apk | Sort-Object Length -Descending | Select-Object -First 1
           if (-not $apk) { throw "Compilacion sin APK instalable" }
           Write-Output "APK compilado: $($apk.FullName); Bytes=$($apk.Length)"
-          Copy-Item $apk.FullName artifacts/KABRA-Android-v18.apk
+          Copy-Item $apk.FullName artifacts/KABRA-Android-v19.apk
       - name: Validar icono y firma Android con herramienta oficial
         shell: pwsh
         run: |
-          $apk = "artifacts/KABRA-Android-v18.apk"
+          $apk = "artifacts/KABRA-Android-v19.apk"
           if (!(Test-Path $apk)) { throw 'No existe el APK de salida' }
           $tool = Join-Path $env:ANDROID_HOME "build-tools/36.0.0/apksigner.bat"
           if (!(Test-Path $tool)) { throw "Falta apksigner oficial en $tool" }
@@ -208,6 +208,6 @@ jobs:
       - name: Publicar instalador de laboratorio
         uses: actions/upload-artifact@v4
         with:
-          name: KABRA-Android-v16
-          path: artifacts/KABRA-Android-v18.apk
+          name: KABRA-Android-v19
+          path: artifacts/KABRA-Android-v19.apk
           if-no-files-found: error

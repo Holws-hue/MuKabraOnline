@@ -87,6 +87,8 @@ $replacement=@'
 '@
 if (!$src.Contains($needle)) { throw 'No se encontró control de envío login' }
 $src=$src.Replace($needle,$replacement.TrimEnd())
+$src=$src.Replace('showLoginDialog = _loginDialog?.Visible == true;', 'showLoginDialog = true;')
+$src=$src.Replace('string username = _loginDialog.Username;', 'string username = _loginDialog.Username.Trim();')
 Set-Content -Path $source -Value $src -Encoding utf8
 Write-Host 'Interfaz de login española, evita duplicados y datos sensibles visibles.'
 
