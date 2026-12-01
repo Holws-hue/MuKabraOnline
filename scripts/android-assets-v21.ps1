@@ -3,16 +3,7 @@ $ErrorActionPreference = 'Stop'
 $file = Join-Path $ClientDirectory 'Client.Main/Scenes/LoadScene.cs'
 $source = (Get-Content $file -Raw).Replace("`r`n", "`n")
 
-$previousRetry = @'
-                        catch (Exception ex)
-                        {
-                            SafeDeleteFile(localZip);
-                            ct.ThrowIfCancellationRequested();
-                            UpdateProgress(p => p.StatusText = $"Descarga en pausa. Reintento en {retryDelaySeconds} s: {ex.Message}");
-                            await Task.Delay(TimeSpan.FromSeconds(retryDelaySeconds), ct);
-                            retryDelaySeconds = Math.Min(60, retryDelaySeconds * 2);
-                        }
-'@
+$previousRetry = [regex]'(?m)^ {24}catch \(Exception ex\)\n {24}\{\n(?: {28}[^\n]*\n)*? {28}retryDelaySeconds = Math\.Min\(60, retryDelaySeconds \* 2\);\n {24}\}'
 $nextRetry = @'
                         catch (Exception ex) when (ex is HttpRequestException or IOException or TimeoutException)
                         {
@@ -25,8 +16,8 @@ $nextRetry = @'
                             retryDelaySeconds *= 2;
                         }
 '@
-if (!$source.Contains($previousRetry)) { throw 'Android: no se encontró el reintento de descarga.' }
-$source = $source.Replace($previousRetry, $nextRetry)
+if (!$previousRetry.IsMatch($source)) { throw 'Android: no se encontró el reintento de descarga.' }
+$source = $previousRetry.Replace($source, [System.Text.RegularExpressions.MatchEvaluator]{ param($match) $nextRetry }, 1)
 
 $previousOuterCatch = '                    lastError = ex;' + [char]10 + '                    Debug.WriteLine($"[LoadScene] Download failed from {url}: {ex.Message}");'
 $nextOuterCatch = '                    if (IsAndroid) throw;' + [char]10 + $previousOuterCatch
