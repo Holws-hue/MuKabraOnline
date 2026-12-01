@@ -239,10 +239,9 @@ jobs:
           KABRA_ANDROID_KEYSTORE_BASE64: ${{ secrets.KABRA_ANDROID_KEYSTORE_BASE64 }}
           KABRA_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KABRA_ANDROID_KEYSTORE_PASSWORD }}
           KABRA_ANDROID_KEY_ALIAS: ${{ secrets.KABRA_ANDROID_KEY_ALIAS }}
-          KABRA_UPDATE_CERT_SHA256: ${{ vars.KABRA_UPDATE_CERT_SHA256 }}
         run: |
           $ready = [bool]($env:KABRA_ANDROID_KEYSTORE_BASE64 -and $env:KABRA_ANDROID_KEYSTORE_PASSWORD -and
-            $env:KABRA_ANDROID_KEY_ALIAS -and $env:KABRA_UPDATE_CERT_SHA256)
+            $env:KABRA_ANDROID_KEY_ALIAS)
           "ready=$($ready.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
           if (!$ready) { Write-Warning 'Falta configurar la firma de la APK anterior.' }
 
@@ -254,7 +253,6 @@ jobs:
           KABRA_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KABRA_ANDROID_KEYSTORE_PASSWORD }}
           KABRA_ANDROID_KEY_ALIAS: ${{ secrets.KABRA_ANDROID_KEY_ALIAS }}
           KABRA_ANDROID_KEY_PASSWORD: ${{ secrets.KABRA_ANDROID_KEY_PASSWORD }}
-          KABRA_UPDATE_CERT_SHA256: ${{ vars.KABRA_UPDATE_CERT_SHA256 }}
         run: |
           $keyPath = Join-Path $env:RUNNER_TEMP 'kabra-android-signing.keystore'
           $tool = Join-Path $env:ANDROID_HOME 'build-tools/36.0.0/apksigner.bat'

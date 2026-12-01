@@ -32,16 +32,20 @@ Update-ClientFile 'Client.Main/Controls/UI/Game/Hud/Classic/VirtualJoystickContr
 })
 
 Update-ClientFile 'Client.Main/Scenes/GameScene/GameSceneHotkeys.cs' ([ordered]@{
-    'private void ToggleCharacterInfo(HotkeyContext context)' = 'internal void ToggleCharacterInfo(HotkeyContext context)'
-    'private void ToggleMiniMap(HotkeyContext context)' = 'internal void ToggleMiniMap(HotkeyContext context)'
+    '        private void ToggleCharacterInfo(HotkeyContext context)' = @'
+        internal void ToggleTouchCharacter() => ToggleCharacterInfo(default);
+        internal void ToggleTouchMap() => ToggleMiniMap(default);
+
+        private void ToggleCharacterInfo(HotkeyContext context)
+'@
 })
 
 Update-ClientFile 'Client.Main/Scenes/GameScene.cs' ([ordered]@{
     '        public PauseMenuControl PauseMenu => _pauseMenu;' = @'
         public PauseMenuControl PauseMenu => _pauseMenu;
 
-        internal void ToggleTouchCharacter() => _hotkeys?.ToggleCharacterInfo(default);
-        internal void ToggleTouchMap() => _hotkeys?.ToggleMiniMap(default);
+        internal void ToggleTouchCharacter() => _hotkeys?.ToggleTouchCharacter();
+        internal void ToggleTouchMap() => _hotkeys?.ToggleTouchMap();
 '@
     '                _classicJoystick.Visible = classic;' = '                _classicJoystick.Visible = classic || OperatingSystem.IsAndroid();'
     '                _classicJoystick.Interactive = classic;' = '                _classicJoystick.Interactive = _classicJoystick.Visible;'
