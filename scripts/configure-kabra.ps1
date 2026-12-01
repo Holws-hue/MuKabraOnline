@@ -21,12 +21,13 @@ if (![string]::IsNullOrWhiteSpace($env:KABRA_CLIENT_VERSION)) {
 if (![string]::IsNullOrWhiteSpace($env:KABRA_CLIENT_SERIAL)) {
   $cfg.MuOnlineSettings.ClientSerial = $env:KABRA_CLIENT_SERIAL
 }
+$cfg.MuOnlineSettings.Ui.Theme = 'Classic'
 $cfg | ConvertTo-Json -Depth 100 | Set-Content -Path $settingsPath -Encoding utf8
 
 $project = Get-Content $projectPath -Raw
 $project = $project.Replace('<ApplicationId>MuMono.MuMono</ApplicationId>', '<ApplicationId>com.kabraonline.inicio13</ApplicationId>')
-$project = $project.Replace('<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>', '<ApplicationDisplayVersion>2.0-actualizacion</ApplicationDisplayVersion>')
-$project = $project.Replace('<ApplicationVersion>1</ApplicationVersion>', '<ApplicationVersion>20</ApplicationVersion>')
+$project = $project.Replace('<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>', '<ApplicationDisplayVersion>2.1-android</ApplicationDisplayVersion>')
+$project = $project.Replace('<ApplicationVersion>1</ApplicationVersion>', '<ApplicationVersion>21</ApplicationVersion>')
 Set-Content $projectPath -Value $project -Encoding utf8
 $manifest = Get-Content $manifestPath -Raw
 $manifest = $manifest.Replace('package="MuMono.MuMono"', 'package="com.kabraonline.inicio13"')

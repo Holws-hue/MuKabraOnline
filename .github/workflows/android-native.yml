@@ -15,6 +15,9 @@ on:
       - 'scripts/habilitar-descarga-v15.ps1'
       - 'scripts/auto-download-v16.ps1'
       - 'scripts/validar-fuente-zip-v17.ps1'
+      - 'scripts/android-touch-v21.ps1'
+      - 'scripts/android-assets-v21.ps1'
+      - 'scripts/verify-update-signer.ps1'
       - 'patches/KabraLouis31Pipe.cs'
       - 'tests/Louis31Transport/**'
 jobs:
@@ -32,7 +35,6 @@ jobs:
       KABRA_CONNECT_HOST: 523.ddns.net
       KABRA_CONNECT_PORT: '44405'
       KABRA_CLIENT_VERSION: '1.04.05'
-      KABRA_CLIENT_SERIAL: ${{ secrets.KABRA_CLIENT_SERIAL }}
     steps:
       - name: Descargar configuracion KABRA
         uses: actions/checkout@v4
@@ -45,7 +47,18 @@ jobs:
           submodules: recursive
       - name: Aplicar configuracion de laboratorio KABRA
         shell: pwsh
-        run: ./scripts/configure-kabra.ps1
+        id: configuration
+        env:
+          KABRA_CLIENT_SERIAL: ${{ secrets.KABRA_CLIENT_SERIAL }}
+        run: |
+          $serial = $env:KABRA_CLIENT_SERIAL
+          $configured = $serial -cmatch '^[\x21-\x7e]{16}$'
+          if (!$configured) {
+            Remove-Item Env:KABRA_CLIENT_SERIAL -ErrorAction SilentlyContinue
+            Write-Warning "Falta el serial válido de MainInfo.ini. La compilación será de prueba."
+          }
+          "online=$($configured.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          ./scripts/configure-kabra.ps1
       - name: Generar arte del menu e iconos de MU KABRA
         shell: pwsh
         run: ./scripts/branding-kabra.ps1
@@ -77,6 +90,11 @@ jobs:
       - name: Descarga automatica al abrir APK con reintento y login optativo
         shell: pwsh
         run: ./scripts/auto-download-v16.ps1
+      - name: Adaptar controles táctiles y conservar descargas
+        shell: pwsh
+        run: |
+          ./scripts/android-touch-v21.ps1
+          ./scripts/android-assets-v21.ps1
       - name: Comprobar que Android no solicite IP ni puerto
         shell: pwsh
         run: |
@@ -122,7 +140,7 @@ jobs:
           if (!$scenes.Contains('if (DeferInterface) _interfacePending = true;')) { throw 'Pantalla login 2D no es visible' }
           $cfg = Get-Content upstream/MuAndroid/MuAndroid.csproj -Raw
           if (!$cfg.Contains('<ApplicationId>com.kabraonline.inicio13</ApplicationId>')) { throw 'No se conserva paquete Android v13' }
-          if (!$cfg.Contains('<ApplicationVersion>20</ApplicationVersion>')) { throw 'La version debe ser 20 sin cambiar package id' }
+          if (!$cfg.Contains('<ApplicationVersion>21</ApplicationVersion>')) { throw 'La version debe ser 21 sin cambiar package id' }
           if (!$assetLoad.Contains('DownloadAfterLogin { get; set; } = OperatingSystem.IsAndroid();')) { throw 'No inicia descarga al abrir Android' }
           if (!$assetLoad.Contains('ENTRAR SIN DESCARGAR') -or !$assetLoad.Contains('REINTENTAR DESCARGA')) { throw 'Faltan controles para login y reintentos' }
           if (!$login.Contains('Text = "DESCARGAR ARCHIVOS"')) { throw 'Falta boton de descarga' }
@@ -186,11 +204,11 @@ jobs:
           $apk = Get-ChildItem upstream/MuAndroid/bin/Debug -Recurse -Filter *.apk | Sort-Object Length -Descending | Select-Object -First 1
           if (-not $apk) { throw "Compilacion sin APK instalable" }
           Write-Output "APK compilado: $($apk.FullName); Bytes=$($apk.Length)"
-          Copy-Item $apk.FullName artifacts/KABRA-Android-v20.apk
+          Copy-Item $apk.FullName artifacts/KABRA-Android-v21-preview.apk
       - name: Validar icono y firma Android con herramienta oficial
         shell: pwsh
         run: |
-          $apk = "artifacts/KABRA-Android-v20.apk"
+          $apk = "artifacts/KABRA-Android-v21-preview.apk"
           if (!(Test-Path $apk)) { throw 'No existe el APK de salida' }
           $tool = Join-Path $env:ANDROID_HOME "build-tools/36.0.0/apksigner.bat"
           if (!(Test-Path $tool)) { throw "Falta apksigner oficial en $tool" }
@@ -205,9 +223,66 @@ jobs:
             if (!$signedv1) { throw 'La firma JAR v1 falta en APK de GitHub Actions' }
           } finally { $zip.Dispose() }
 
-      - name: Publicar instalador de laboratorio
+      - name: Verificar identidad Android
+        shell: pwsh
+        run: |
+          $aapt = Join-Path $env:ANDROID_HOME "build-tools/36.0.0/aapt.exe"
+          $info = & $aapt dump badging artifacts/KABRA-Android-v21-preview.apk
+          if ($LASTEXITCODE -ne 0 -or $info[0] -notmatch "^package: name='com\.kabraonline\.inicio13' versionCode='21'") {
+            throw 'Identificador o versión interna de la APK incorrectos.'
+          }
+
+      - name: Comprobar si está disponible la firma anterior
+        id: signing
+        shell: pwsh
+        env:
+          KABRA_ANDROID_KEYSTORE_BASE64: ${{ secrets.KABRA_ANDROID_KEYSTORE_BASE64 }}
+          KABRA_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KABRA_ANDROID_KEYSTORE_PASSWORD }}
+          KABRA_ANDROID_KEY_ALIAS: ${{ secrets.KABRA_ANDROID_KEY_ALIAS }}
+          KABRA_UPDATE_CERT_SHA256: ${{ vars.KABRA_UPDATE_CERT_SHA256 }}
+        run: |
+          $ready = [bool]($env:KABRA_ANDROID_KEYSTORE_BASE64 -and $env:KABRA_ANDROID_KEYSTORE_PASSWORD -and
+            $env:KABRA_ANDROID_KEY_ALIAS -and $env:KABRA_UPDATE_CERT_SHA256)
+          "ready=$($ready.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          if (!$ready) { Write-Warning 'Falta configurar la firma de la APK anterior.' }
+
+      - name: Firmar y comparar con la versión instalada
+        if: steps.signing.outputs.ready == 'true' && steps.configuration.outputs.online == 'true'
+        shell: pwsh
+        env:
+          KABRA_ANDROID_KEYSTORE_BASE64: ${{ secrets.KABRA_ANDROID_KEYSTORE_BASE64 }}
+          KABRA_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KABRA_ANDROID_KEYSTORE_PASSWORD }}
+          KABRA_ANDROID_KEY_ALIAS: ${{ secrets.KABRA_ANDROID_KEY_ALIAS }}
+          KABRA_ANDROID_KEY_PASSWORD: ${{ secrets.KABRA_ANDROID_KEY_PASSWORD }}
+          KABRA_UPDATE_CERT_SHA256: ${{ vars.KABRA_UPDATE_CERT_SHA256 }}
+        run: |
+          $keyPath = Join-Path $env:RUNNER_TEMP 'kabra-android-signing.keystore'
+          $tool = Join-Path $env:ANDROID_HOME 'build-tools/36.0.0/apksigner.bat'
+          $apk = 'artifacts/MU_KABRA_S6_ANDROID_V21.apk'
+          try {
+            [IO.File]::WriteAllBytes($keyPath, [Convert]::FromBase64String($env:KABRA_ANDROID_KEYSTORE_BASE64))
+            $options = @('--ks', $keyPath, '--ks-key-alias', $env:KABRA_ANDROID_KEY_ALIAS,
+              '--ks-pass', 'env:KABRA_ANDROID_KEYSTORE_PASSWORD')
+            if ($env:KABRA_ANDROID_KEY_PASSWORD) { $options += @('--key-pass', 'env:KABRA_ANDROID_KEY_PASSWORD') }
+            & $tool sign @options --out $apk artifacts/KABRA-Android-v21-preview.apk
+            if ($LASTEXITCODE -ne 0) { throw 'Falló la firma de la actualización.' }
+            ./scripts/verify-update-signer.ps1 -Apk $apk -Tool $tool
+          } finally {
+            Remove-Item $keyPath -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Guardar actualización Android verificada
+        if: steps.signing.outputs.ready == 'true' && steps.configuration.outputs.online == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: KABRA-Android-v20
-          path: artifacts/KABRA-Android-v20.apk
+          name: MU_KABRA_S6_ANDROID_V21
+          path: artifacts/MU_KABRA_S6_ANDROID_V21.apk
+          if-no-files-found: error
+
+      - name: Guardar compilación de prueba
+        if: steps.configuration.outputs.online != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: KABRA-Android-v21-preview
+          path: artifacts/KABRA-Android-v21-preview.apk
           if-no-files-found: error
