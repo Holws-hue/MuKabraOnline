@@ -19,6 +19,26 @@ $nextRetry = @'
 if (!$previousRetry.IsMatch($source)) { throw 'Android: no se encontró el reintento de descarga.' }
 $source = $previousRetry.Replace($source, [System.Text.RegularExpressions.MatchEvaluator]{ param($match) $nextRetry }, 1)
 
+$downloadLine = '                            if (!ready) await DownloadFileAsync(url, localZip, ct);'
+$verifiedDownload = @'
+                            if (!ready)
+                            {
+                                await DownloadFileAsync(url, localZip, ct);
+                                using var downloaded = File.OpenRead(localZip);
+                                var digest = await System.Security.Cryptography.SHA256.HashDataAsync(downloaded, ct);
+                                if (!Convert.ToHexString(digest).Equals(
+                                    "b1f26547c0d5474348130e350b8a45c9b7c854b7f20c6b22875cf487763525a6",
+                                    StringComparison.OrdinalIgnoreCase))
+                                {
+                                    downloaded.Close();
+                                    SafeDeleteFile(localZip);
+                                    throw new InvalidDataException("El ZIP recibido no coincide con los recursos oficiales de MU KABRA.");
+                                }
+                            }
+'@
+if (!$source.Contains($downloadLine)) { throw 'Android: no se encontró la descarga de recursos.' }
+$source = $source.Replace($downloadLine, $verifiedDownload)
+
 $previousOuterCatch = '                    lastError = ex;' + [char]10 + '                    Debug.WriteLine($"[LoadScene] Download failed from {url}: {ex.Message}");'
 $nextOuterCatch = '                    if (IsAndroid) throw;' + [char]10 + $previousOuterCatch
 if (!$source.Contains($previousOuterCatch)) { throw 'Android: no se encontró el error final de descarga.' }

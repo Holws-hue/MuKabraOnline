@@ -25,12 +25,12 @@ $cfg.MuOnlineSettings.Ui.Theme = 'Classic'
 $cfg | ConvertTo-Json -Depth 100 | Set-Content -Path $settingsPath -Encoding utf8
 
 $project = Get-Content $projectPath -Raw
-$project = $project.Replace('<ApplicationId>MuMono.MuMono</ApplicationId>', '<ApplicationId>com.kabraonline.inicio13</ApplicationId>')
-$project = $project.Replace('<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>', '<ApplicationDisplayVersion>2.1-android</ApplicationDisplayVersion>')
-$project = $project.Replace('<ApplicationVersion>1</ApplicationVersion>', '<ApplicationVersion>21</ApplicationVersion>')
+$project = $project.Replace('<ApplicationId>MuMono.MuMono</ApplicationId>', '<ApplicationId>com.kabraonline.season6</ApplicationId>')
+$project = $project.Replace('<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>', '<ApplicationDisplayVersion>2.2</ApplicationDisplayVersion>')
+$project = $project.Replace('<ApplicationVersion>1</ApplicationVersion>', '<ApplicationVersion>22</ApplicationVersion>')
 Set-Content $projectPath -Value $project -Encoding utf8
 $manifest = Get-Content $manifestPath -Raw
-$manifest = $manifest.Replace('package="MuMono.MuMono"', 'package="com.kabraonline.inicio13"')
+$manifest = $manifest.Replace('package="MuMono.MuMono"', 'package="com.kabraonline.season6"')
 $manifest = $manifest.Replace('android:label="MuMono"', 'android:label="MU KABRA ONLINE"')
 Set-Content $manifestPath -Value $manifest -Encoding utf8
 Write-Output "Configuracion de KABRA ONLINE aplicada. Endpoint no mostrado."
