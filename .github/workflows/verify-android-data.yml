@@ -1,0 +1,36 @@
+name: Verificar descarga completa de MU KABRA Android
+on:
+  push:
+    paths:
+      - '.github/workflows/verify-android-data.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Descargar el ZIP público que usa el cliente
+        env:
+          KABRA_DATA_URL: https://github.com/Holws-hue/MuKabraOnline/releases/download/android-recursos-kabra-2026-11/KABRA_ANDROID_DATA.zip
+        run: |
+          curl --fail --location --retry 2 --proto '=https' --output data.zip "$KABRA_DATA_URL"
+          echo "b1f26547c0d5474348130e350b8a45c9b7c854b7f20c6b22875cf487763525a6  data.zip" | sha256sum --check
+      - name: Verificar integridad y estructura del ZIP
+        run: |
+          python3 - <<'PY'
+          from pathlib import PurePosixPath
+          from zipfile import ZipFile
+          with ZipFile("data.zip") as archive:
+              files = [entry for entry in archive.infolist() if not entry.is_dir()]
+              assert archive.testzip() is None
+              paths = [PurePosixPath(entry.filename.replace("\\", "/")) for entry in files]
+              assert all(not path.is_absolute() and ".." not in path.parts for path in paths)
+              assert any(path.name.lower() == "gate.bmd" for path in paths)
+              assert any(any(part.lower().startswith("world") for part in path.parts) for path in paths)
+              total = sum(entry.file_size for entry in files)
+              print(f"ZIP verificado: {len(files)} archivos, {total / 2**20:.0f} MiB extraídos.")
+          PY
